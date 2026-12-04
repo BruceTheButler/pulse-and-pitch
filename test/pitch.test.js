@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {detectPitch,noteFor,beatDuration} from '../pitch.js';
+import {detectPitch,noteFor,beatDuration,pitchWindowSize} from '../pitch.js';
 function tone(hz,sampleRate,harmonic=false) {
   return Float32Array.from({length:4096},(_,i) => {
     const t = 2*Math.PI*hz*i/sampleRate;
@@ -44,3 +44,23 @@ test('all instrument keys map their sounding pitch to written C', () => {
   assert.equal(noteFor(174.614116,440,7).name,'C'); // F3 -> written C4 (horn)
   assert.equal(noteFor(174.614116,440,7).octave,4);
 });
+
+for (const rate of [44100, 48000, 96000]) {
+  for (const [name, octave, midi] of [['C',1,24],['E',1,28],['A',1,33],['D',2,38],['G',2,43]]) {
+    test(`${rate} Hz: bass ${name}${octave} with a dominant second harmonic`, () => {
+      for (const cents of [-25, 0, 25]) {
+        const hz = 440 * 2 ** ((midi - 69 + cents / 100) / 12);
+        const data = Float32Array.from({length:pitchWindowSize(rate)}, (_, i) => {
+          const t = i / rate, phase = 2 * Math.PI * hz * t;
+          return Math.exp(-4 * t) * (0.035 * Math.sin(phase) + 0.32 * Math.sin(2 * phase) +
+            0.025 * Math.sin(3 * phase) + 0.08 * Math.sin(4 * phase));
+        });
+        const pitch = detectPitch(data, rate);
+        assert.ok(pitch?.clarity > .85, 'accepted by tuner');
+        const n = noteFor(pitch.hz);
+        assert.equal(n.name + n.octave, name + octave);
+        assert.ok(Math.abs(n.cents - cents) < 3, `expected ${cents}, got ${n.cents}`);
+      }
+    });
+  }
+}

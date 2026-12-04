@@ -1,5 +1,5 @@
 import { setAudioSession } from './audio-session.js';
-import { detectPitch, noteFor } from './pitch.js';
+import { detectPitch, noteFor, pitchWindowSize } from './pitch.js';
 import { createTapTempo, beatsPerBar, createBeatCursor } from './tempo.js';
 const tapTempo = createTapTempo();
 const $ = id => document.getElementById(id);
@@ -167,7 +167,7 @@ $('listen').onclick = async () => {
     await audio('auto');
     acquired = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:false});
     if (generation !== tunerGeneration || document.hidden) { acquired.getTracks().forEach(t => t.stop()); return; }
-    stream = acquired; source = context.createMediaStreamSource(stream); analyser = context.createAnalyser(); analyser.fftSize = 4096; source.connect(analyser);
+    stream = acquired; source = context.createMediaStreamSource(stream); analyser = context.createAnalyser(); analyser.fftSize = pitchWindowSize(context.sampleRate); source.connect(analyser);
     // Deliberately NOT connected to speakers: no microphone feedback or monitoring.
     listening = true; recent = []; lastHeard = performance.now(); $('listen').textContent = 'Stop microphone'; $('listening').textContent = 'LISTENING'; emptyPitch(); keepAwake();
     stream.getTracks()[0].onended = () => { if (listening) { stopTuner(); notice('Microphone disconnected. Tap to enable it again.'); } };

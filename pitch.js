@@ -1,6 +1,9 @@
 // YIN difference function with cumulative mean normalization and parabolic refinement.
-// Restrict to useful single-note brass range, not arbitrary noisy microphone peaks.
-export function detectPitch(samples, sampleRate, minHz = 80, maxHz = 1600) {
+export function pitchWindowSize(sampleRate) {
+  // Keep at least two periods at the low end even on high-rate audio devices.
+  return Math.max(4096, 2 ** Math.ceil(Math.log2(2 * (sampleRate / 30 + 2))));
+}
+export function detectPitch(samples, sampleRate, minHz = 30, maxHz = 1600) {
   let energy = 0, mean = 0;
   for (const x of samples) mean += x;
   mean /= samples.length;
@@ -15,7 +18,7 @@ export function detectPitch(samples, sampleRate, minHz = 80, maxHz = 1600) {
   let sum = 0;
   for (let lag = 1; lag <= maxLag; lag++) {
     let d = 0;
-    for (let i = 0; i < size; i++) d += (samples[i] - samples[i + lag]) ** 2;
+    for (let i = 0; i < size; i += 3) d += (samples[i] - samples[i + lag]) ** 2;
     sum += d;
     cmnd[lag] = sum ? d * lag / sum : 1;
   }
@@ -23,6 +26,18 @@ export function detectPitch(samples, sampleRate, minHz = 80, maxHz = 1600) {
     if (cmnd[lag] >= 0.15) continue;
     while (lag + 1 <= maxLag && cmnd[lag + 1] < cmnd[lag]) lag++;
     if (lag >= maxLag) return null;
+    // A strong second harmonic can produce a plausible dip one octave up.
+    // Prefer the true period only when the longer match is clearly better.
+    const twice = 2 * lag;
+    if (sampleRate / twice <= 105 && twice < maxLag) {
+      const radius = Math.max(1, Math.ceil(twice * 0.015));
+      let lower = twice;
+      for (let j = twice - radius; j <= Math.min(twice + radius, maxLag - 1); j++) {
+        if (cmnd[j] < cmnd[lower]) lower = j;
+      }
+      if (cmnd[lower] + 0.015 < cmnd[lag] &&
+          cmnd[lower] <= cmnd[lower - 1] && cmnd[lower] <= cmnd[lower + 1]) lag = lower;
+    }
     const a = cmnd[lag - 1], b = cmnd[lag], c = cmnd[lag + 1];
     const denominator = 2 * (2 * b - a - c);
     const refined = lag + (denominator ? (c - a) / denominator : 0);
