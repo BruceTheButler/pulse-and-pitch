@@ -125,7 +125,7 @@ for (const name of ['metronome','tuner']) $('tab-' + name).onclick = () => {
 document.querySelector('[role=tablist]').addEventListener('keydown', event => {
   if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
   event.preventDefault();
-  const target = event.key === 'Home' ? 'metronome' : event.key === 'End' ? 'tuner' : $('metronome').hidden ? 'metronome' : 'tuner';
+  const target = event.key === 'Home' ? 'tuner' : event.key === 'End' ? 'metronome' : $('metronome').hidden ? 'metronome' : 'tuner';
   $('tab-' + target).focus(); $('tab-' + target).click();
 });
 function emptyPitch() {

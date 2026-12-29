@@ -1,4 +1,4 @@
-const CACHE = 'pulse-pitch-v18';
+const CACHE = 'pulse-pitch-v19';
 const ASSETS = ['./','./index.html','./style.css?v=17','./app.js','./audio-session.js','./pitch.js','./tempo.js','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 self.addEventListener('install', event => { event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS))); });
 self.addEventListener('message', event => { if (event.data === 'ACTIVATE_UPDATE') self.skipWaiting(); });
